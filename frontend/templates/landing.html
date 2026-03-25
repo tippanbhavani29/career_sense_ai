@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block public_content %}
+
+<div class="landing-hero">
+  <div class="container py-5">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <div class="animate-fadeUp">
+          <span class="badge badge-accent px-3 py-2 mb-4 rounded-pill fs-6">
+            <i class="bi bi-cpu-fill me-1"></i>AI-Powered Career Guidance
+          </span>
+          <h1 class="hero-title mb-4">
+            Discover Your<br/>
+            <span class="hero-gradient-text">Perfect Tech Career</span><br/>
+            with AI
+          </h1>
+          <p class="text-muted mb-5 fs-5" style="max-width:480px;line-height:1.7">
+            CareerSense AI analyzes your skills, assesses your knowledge, and recommends the best career paths — all powered by explainable AI.
+          </p>
+          <div class="d-flex gap-3 flex-wrap">
+            <a href="{{ url_for('register') }}" class="btn btn-cs-primary btn-lg px-5">
+              Get Started Free <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+            <a href="{{ url_for('login') }}" class="btn btn-cs-outline btn-lg px-5">
+              Sign In
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="row g-3 animate-fadeUp" style="animation-delay:0.2s">
+          {% set features = [
+            ('bi-chat-dots-fill', 'accent', 'AI Career Buddy', 'Conversational guidance that extracts your skills and interests'),
+            ('bi-clipboard2-check-fill', 'accent2', 'Skill Assessment', 'Domain-specific tests that reveal your true knowledge level'),
+            ('bi-stars', 'accent3', 'Smart Recommendations', 'ML-powered role matching with probability scores'),
+            ('bi-bar-chart-steps', 'warn', 'Skill Gap Analysis', 'Know exactly what to learn for your target role'),
+            ('bi-map-fill', 'accent', 'Personalized Roadmaps', 'Week-by-week learning paths to your dream career'),
+            ('bi-megaphone-fill', 'accent2', 'Campaign System', 'Institution-led career development programs'),
+          ] %}
+          {% for icon, color, title, desc in features %}
+          <div class="col-6">
+            <div class="cs-card h-100">
+              <div class="feature-icon mb-3" style="background:rgba({% if color=='accent' %}79,142,247{% elif color=='accent2' %}124,58,237{% elif color=='accent3' %}16,185,129{% else %}245,158,11{% endif %},0.12)">
+                <i class="bi {{ icon }}" style="color:var(--cs-{{ color }})"></i>
+              </div>
+              <div class="fw-600 mb-1 small">{{ title }}</div>
+              <div class="text-muted" style="font-size:0.78rem;line-height:1.5">{{ desc }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mt-5 pt-4 border-top border-secondary animate-fadeUp" style="animation-delay:0.4s">
+      {% for label, val in [('Domains Covered','8+'),('Career Roles','40+'),('Skills Mapped','100+'),('Learning Resources','50+')] %}
+      <div class="col-6 col-md-3 text-center">
+        <div class="hero-gradient-text fw-700" style="font-size:2rem;font-family:var(--cs-mono)">{{ val }}</div>
+        <div class="text-muted small">{{ label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

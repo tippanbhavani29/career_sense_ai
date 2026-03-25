@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block public_content %}
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center" style="background: radial-gradient(ellipse at 30% 50%, rgba(79,142,247,0.06) 0%, transparent 60%), var(--cs-bg)">
+  <div class="w-100" style="max-width:420px; padding:1.5rem">
+    <div class="text-center mb-4 animate-fadeUp">
+      <div class="brand-icon mx-auto mb-3" style="width:52px;height:52px;font-size:1.5rem">
+        <i class="bi bi-cpu-fill"></i>
+      </div>
+      <h1 class="fw-700" style="font-size:1.75rem;letter-spacing:-0.02em">Welcome back</h1>
+      <p class="text-muted small mt-1">Sign in to your CareerSense AI account</p>
+    </div>
+
+    <div class="cs-card animate-fadeUp" style="animation-delay:0.1s">
+      <form method="POST" action="{{ url_for('login') }}">
+        <div class="mb-3">
+          <label class="form-label small fw-600">Email address</label>
+          <input type="email" name="email" class="form-control" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-600">Password</label>
+          <input type="password" name="password" class="form-control" placeholder="Your password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-cs-primary w-100">
+          <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+        </button>
+      </form>
+    </div>
+
+    <p class="text-center text-muted small mt-3">
+      Don't have an account? <a href="{{ url_for('register') }}" class="text-accent text-decoration-none fw-600">Create one free</a>
+    </p>
+    <p class="text-center mt-2">
+      <a href="{{ url_for('index') }}" class="text-muted small text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to home
+      </a>
+    </p>
+  </div>
+</div>
+
+{% endblock %}

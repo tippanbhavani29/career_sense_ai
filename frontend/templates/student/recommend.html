@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Recommendations – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title"><i class="bi bi-stars text-accent me-2"></i>Career Recommendations</div>
+  <div class="page-subtitle">ML-powered role matching with explainable AI insights</div>
+</div>
+
+{% if data.recommendations %}
+<div class="row g-3 mb-4">
+  <!-- Recommendations -->
+  <div class="col-lg-7">
+    <div class="cs-card">
+      <div class="cs-card-title mb-3">
+        <i class="bi bi-cpu me-1"></i>Best-Fit Roles for You
+        <span class="badge badge-accent ms-2">{{ data.domain }}</span>
+      </div>
+      {% for rec in data.recommendations %}
+      <div class="cs-card mb-3" style="background:var(--cs-surface-2)">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <div class="fw-700">{{ rec.role }}</div>
+            <div class="text-muted small">{{ rec.reasoning.domain_match }}</div>
+          </div>
+          <div class="text-end">
+            <div class="fw-700 text-accent" style="font-family:var(--cs-mono)">{{ (rec.probability * 100)|round(1) }}%</div>
+            <div class="text-muted" style="font-size:0.72rem">match</div>
+          </div>
+        </div>
+        <div class="prob-bar mb-2">
+          <div class="prob-fill" style="width:{{ (rec.probability * 100)|round(1) }}%"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          {% for skill in rec.reasoning.required_skills %}
+          <span class="skill-tag good">{{ skill }}</span>
+          {% endfor %}
+        </div>
+        <div class="text-muted small">{{ rec.reasoning.fit_summary }}</div>
+        <div class="mt-2">
+          <a href="{{ url_for('roadmap') }}?role={{ rec.role | urlencode }}" class="btn btn-sm btn-cs-outline">
+            <i class="bi bi-map-fill me-1"></i>View Roadmap
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Explainable AI -->
+  <div class="col-lg-5">
+    <div class="cs-card mb-3">
+      <div class="cs-card-title mb-3"><i class="bi bi-lightbulb me-1"></i>Why This Recommendation?</div>
+      {% if explain.feature_importance %}
+      <div style="height:200px;margin-bottom:1rem">
+        <canvas id="featureChart"></canvas>
+      </div>
+      <div class="mt-2">
+        {% for feat, val in explain.feature_importance.items() %}
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">{{ feat.replace('_', ' ').title() }}</span>
+            <span class="text-accent fw-600">{{ val }}%</span>
+          </div>
+          <div class="cs-progress">
+            <div class="cs-progress-bar" style="width:{{ val }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="cs-card">
+      <div class="cs-card-title mb-2"><i class="bi bi-info-circle me-1"></i>Analysis Summary</div>
+      <div class="text-muted small mb-3">{{ explain.explanation }}</div>
+      <table class="table table-sm table-borderless mb-0" style="font-size:0.82rem">
+        <tbody>
+          <tr>
+            <td class="text-muted">Domain</td>
+            <td class="fw-600 text-accent">{{ explain.factors.domain if explain.factors else 'N/A' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Assessment Score</td>
+            <td class="fw-600">{{ explain.factors.assessment_score|round(1) if explain.factors else 'N/A' }}%</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Confidence Rating</td>
+            <td class="fw-600">{{ explain.factors.confidence_rating if explain.factors else 'N/A' }}/10</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Skills Mapped</td>
+            <td class="fw-600">{{ explain.factors.skills_count if explain.factors else 0 }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Probability Chart -->
+<div class="cs-card">
+  <div class="cs-card-title mb-3"><i class="bi bi-bar-chart-fill me-1"></i>Role Match Probability</div>
+  <div style="height:220px">
+    <canvas id="probChart"></canvas>
+  </div>
+</div>
+
+{% else %}
+<div class="cs-card text-center py-5">
+  <i class="bi bi-stars fs-1 text-muted d-block mb-3"></i>
+  <div class="fw-600 mb-2">No recommendations yet</div>
+  <div class="text-muted small mb-4">Complete a skill assessment to get AI-powered career recommendations</div>
+  <a href="{{ url_for('assessment') }}" class="btn btn-cs-primary">Take Assessment</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const recs = {{ data.recommendations | tojson if data.recommendations else '[]' }};
+const fi = {{ explain.feature_importance | tojson if explain and explain.feature_importance else '{}' }};
+
+// Probability bar chart
+if (recs.length) {
+  buildBarChart('probChart',
+    recs.map(r => r.role),
+    recs.map(r => parseFloat((r.probability * 100).toFixed(1))),
+    'Match %', CS_COLORS.accent
+  );
+}
+
+// Feature importance radar
+if (Object.keys(fi).length) {
+  buildRadarChart('featureChart',
+    Object.keys(fi).map(k => k.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())),
+    Object.values(fi)
+  );
+}
+</script>
+{% endblock %}

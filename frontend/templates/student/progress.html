@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Progress – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title"><i class="bi bi-graph-up-arrow text-accent me-2"></i>Learning Progress</div>
+  <div class="page-subtitle">Track your roadmap completion and improvement over time</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="cs-card text-center">
+      <div class="cs-card-title">Roadmap Completion</div>
+      <div class="cs-stat text-accent" style="font-size:3rem" data-animate="{{ data.completion_pct|round(0) if data.completion_pct else 0 }}" data-suffix="%">
+        {{ data.completion_pct|round(0) if data.completion_pct else 0 }}%
+      </div>
+      <div class="cs-progress mt-3">
+        <div class="cs-progress-bar" style="width:{{ data.completion_pct or 0 }}%"></div>
+      </div>
+      <div class="text-muted small mt-2">{{ data.completed_steps|length if data.completed_steps else 0 }} phases completed</div>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3">Completion Gauge</div>
+      <div style="height:200px">
+        <canvas id="gaugeChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="cs-card">
+      <div class="cs-card-title mb-3">Post-Learning Validation</div>
+      <p class="text-muted small mb-3">Validate your learning with a post-test to measure improvement</p>
+      <a href="{{ url_for('assessment') }}" class="btn btn-cs-primary btn-sm me-2">
+        <i class="bi bi-clipboard2-check me-1"></i>Take Post-Test
+      </a>
+      <a href="{{ url_for('roadmap') }}" class="btn btn-cs-outline btn-sm">
+        <i class="bi bi-map-fill me-1"></i>Continue Roadmap
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const pct = {{ data.completion_pct|round(0) if data and data.completion_pct else 0 }};
+buildDoughnutChart('gaugeChart', ['Completed', 'Remaining'], [pct, 100-pct], [CS_COLORS.accent, CS_COLORS.surface2]);
+</script>
+{% endblock %}

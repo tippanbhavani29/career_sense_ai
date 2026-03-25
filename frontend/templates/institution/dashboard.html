@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Institution Dashboard – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start">
+  <div>
+    <div class="page-title"><i class="bi bi-building text-accent me-2"></i>Institution Dashboard</div>
+    <div class="page-subtitle">{{ data.institution.name if data.institution else 'Your Organization' }}</div>
+  </div>
+  <a href="{{ url_for('create_campaign') }}" class="btn btn-cs-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i>New Campaign
+  </a>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-people-fill me-1 text-accent"></i>Students</div>
+      <div class="cs-stat text-accent" data-animate="{{ data.total_students or 0 }}">{{ data.total_students or 0 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-megaphone-fill me-1" style="color:var(--cs-accent2)"></i>Campaigns</div>
+      <div class="cs-stat" style="color:var(--cs-accent2)" data-animate="{{ data.active_campaigns or 0 }}">{{ data.active_campaigns or 0 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-trophy-fill me-1" style="color:var(--cs-accent3)"></i>Avg Score</div>
+      <div class="cs-stat" style="color:var(--cs-accent3)" data-animate="{{ data.avg_score or 0 }}" data-suffix="%">{{ data.avg_score or 0 }}%</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-diagram-3-fill me-1 text-warn"></i>Domains</div>
+      <div class="cs-stat text-warn">{{ data.domain_distribution|length if data.domain_distribution else 0 }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Domain Distribution -->
+  <div class="col-md-5">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-pie-chart-fill me-1"></i>Domain Distribution</div>
+      <div style="height:200px">
+        <canvas id="domainChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <!-- Campaigns Table -->
+  <div class="col-md-7">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-megaphone me-1"></i>Active Campaigns</div>
+      {% if data.campaigns %}
+      <table class="cs-table">
+        <thead>
+          <tr>
+            <th>Campaign</th><th>Role</th><th>Dates</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in data.campaigns %}
+          <tr>
+            <td><div class="fw-600 small">{{ c.title }}</div></td>
+            <td><span class="skill-tag good">{{ c.target_role or 'General' }}</span></td>
+            <td><div class="text-muted" style="font-size:0.75rem">{{ c.start_date or '—' }}</div></td>
+            <td><span class="badge badge-success">Active</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="text-muted small text-center py-3">No campaigns yet. <a href="{{ url_for('create_campaign') }}" class="text-accent">Create one</a></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dd = {{ data.domain_distribution | tojson if data.domain_distribution else '{}' }};
+if (Object.keys(dd).length) {
+  buildDoughnutChart('domainChart', Object.keys(dd), Object.values(dd));
+}
+</script>
+{% endblock %}

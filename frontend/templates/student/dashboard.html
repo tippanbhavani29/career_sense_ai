@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start">
+  <div>
+    <div class="page-title">
+      <i class="bi bi-grid-fill text-accent me-2"></i>
+      Welcome back, {{ data.user.name.split()[0] if data.user else 'Student' }} 👋
+    </div>
+    <div class="page-subtitle">Here's your career progress overview</div>
+  </div>
+  {% if not data.domain %}
+  <a href="{{ url_for('assessment') }}" class="btn btn-cs-primary btn-sm">
+    <i class="bi bi-play-fill me-1"></i>Start Assessment
+  </a>
+  {% endif %}
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-trophy-fill me-1" style="color:var(--cs-warn)"></i>Latest Score</div>
+      <div class="cs-stat text-accent" data-animate="{{ data.latest_score or 0 }}" data-suffix="%">
+        {{ data.latest_score|round(1) if data.latest_score else 'N/A' }}{% if data.latest_score %}%{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-tools me-1" style="color:var(--cs-accent2)"></i>Skills</div>
+      <div class="cs-stat" style="color:var(--cs-accent2)" data-animate="{{ data.skill_count }}">{{ data.skill_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-graph-up me-1" style="color:var(--cs-accent3)"></i>Progress</div>
+      <div class="cs-stat" style="color:var(--cs-accent3)" data-animate="{{ data.progress_pct|round(0) }}" data-suffix="%">
+        {{ data.progress_pct|round(0) }}%
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi bi-megaphone me-1" style="color:var(--cs-warn)"></i>Campaigns</div>
+      <div class="cs-stat" style="color:var(--cs-warn)" data-animate="{{ data.campaigns_enrolled }}">{{ data.campaigns_enrolled }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Grid -->
+<div class="row g-3 mb-4">
+  <!-- Domain & Recommendation -->
+  <div class="col-md-4">
+    <div class="cs-card h-100">
+      <div class="cs-card-title"><i class="bi bi-bookmark-star me-1"></i>Selected Domain</div>
+      {% if data.domain %}
+        <div class="fw-700 text-accent mb-1" style="font-size:1.1rem">{{ data.domain }}</div>
+        <div class="text-muted small mb-3">Your current focus area</div>
+      {% else %}
+        <div class="text-muted small mb-3">No domain selected yet</div>
+      {% endif %}
+
+      <div class="cs-card-title mt-3"><i class="bi bi-stars me-1"></i>Top Recommendation</div>
+      {% if data.top_recommendation %}
+        <div class="fw-700" style="font-size:1rem">{{ data.top_recommendation }}</div>
+        <a href="{{ url_for('recommend') }}" class="text-accent small text-decoration-none">View all roles →</a>
+      {% else %}
+        <div class="text-muted small">Complete an assessment to get recommendations</div>
+        <a href="{{ url_for('assessment') }}" class="btn btn-cs-outline btn-sm mt-2 w-100">Take Assessment</a>
+      {% endif %}
+
+      <div class="mt-4">
+        <div class="cs-card-title"><i class="bi bi-graph-up-arrow me-1"></i>Roadmap Progress</div>
+        <div class="d-flex justify-content-between small text-muted mb-1">
+          <span>Completion</span><span>{{ data.progress_pct|round(0) }}%</span>
+        </div>
+        <div class="cs-progress">
+          <div class="cs-progress-bar" style="width:{{ data.progress_pct }}%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Score Chart -->
+  <div class="col-md-8">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-bar-chart me-1"></i>Assessment Score History</div>
+      <div style="height:200px">
+        <canvas id="scoreChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confidence vs Score + Post Tests -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-activity me-1"></i>Confidence vs Reality</div>
+      <div style="height:200px">
+        <canvas id="confChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-arrow-up-circle me-1"></i>Post-Learning Improvement</div>
+      <div style="height:200px">
+        <canvas id="improveChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row g-3">
+  {% set actions = [
+    ('chat', 'bi-chat-dots-fill', 'accent', 'AI Career Buddy', 'Chat about your career goals'),
+    ('assessment', 'bi-clipboard2-check', 'accent2', 'Take Assessment', 'Test your domain knowledge'),
+    ('skill_gap', 'bi-bar-chart-steps', 'accent3', 'Skill Gap', 'See what you need to learn'),
+    ('roadmap', 'bi-map-fill', 'warn', 'View Roadmap', 'Your personalized learning path'),
+  ] %}
+  {% for endpoint, icon, color, title, desc in actions %}
+  <div class="col-6 col-md-3">
+    <a href="{{ url_for(endpoint) }}" class="cs-card d-block text-decoration-none" style="cursor:pointer">
+      <i class="bi {{ icon }} mb-2 d-block fs-4" style="color:var(--cs-{{ color }})"></i>
+      <div class="fw-600 small">{{ title }}</div>
+      <div class="text-muted" style="font-size:0.75rem">{{ desc }}</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ data.chart_data | tojson if data.chart_data else '{}' }};
+
+// Score history
+const scores = chartData.scores || [];
+buildBarChart('scoreChart',
+  scores.map(s => s.label),
+  scores.map(s => s.value),
+  'Score %', CS_COLORS.accent
+);
+
+// Confidence vs Score
+const cvs = chartData.confidence_vs_score || [];
+buildLineChart('confChart',
+  cvs.map((_, i) => `Session ${i+1}`),
+  [
+    { label: 'Confidence', data: cvs.map(r => r.confidence), borderColor: CS_COLORS.warn, backgroundColor: CS_COLORS.warn+'22', tension: 0.4, fill: false },
+    { label: 'Actual Score', data: cvs.map(r => r.score), borderColor: CS_COLORS.accent, backgroundColor: CS_COLORS.accent+'22', tension: 0.4, fill: false },
+  ]
+);
+
+// Post test improvement
+const pts = chartData.post_tests || [];
+buildLineChart('improveChart',
+  pts.map((_, i) => `Test ${i+1}`),
+  [
+    { label: 'Score', data: pts.map(p => p.score), borderColor: CS_COLORS.accent3, tension: 0.4, fill: false },
+    { label: 'Improvement', data: pts.map(p => p.improvement), borderColor: CS_COLORS.accent2, tension: 0.4, fill: false },
+  ]
+);
+</script>
+{% endblock %}

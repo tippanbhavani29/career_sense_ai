@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title"><i class="bi bi-speedometer2 text-accent me-2"></i>Admin Dashboard</div>
+  <div class="page-subtitle">Platform-wide analytics and management</div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  {% set stats = [
+    ('Total Users', data.total_users or 0, 'bi-people-fill', 'accent', ''),
+    ('Institutions', data.total_institutions or 0, 'bi-building', 'accent2', ''),
+    ('Campaigns', data.total_campaigns or 0, 'bi-megaphone-fill', 'accent3', ''),
+    ('Avg Score', data.avg_score or 0, 'bi-trophy-fill', 'warn', '%'),
+  ] %}
+  {% for label, val, icon, color, suffix in stats %}
+  <div class="col-6 col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title"><i class="bi {{ icon }} me-1" style="color:var(--cs-{{ color }})"></i>{{ label }}</div>
+      <div class="cs-stat" style="color:var(--cs-{{ color }})" data-animate="{{ val }}" data-suffix="{{ suffix }}">{{ val }}{{ suffix }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Domain Distribution -->
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-diagram-3-fill me-1"></i>Domain Distribution</div>
+      <div style="height:220px">
+        <canvas id="domainChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Role Distribution -->
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3"><i class="bi bi-person-badge me-1"></i>User Roles</div>
+      <div style="height:220px">
+        <canvas id="roleChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Stats Table -->
+<div class="cs-card">
+  <div class="cs-card-title mb-3"><i class="bi bi-table me-1"></i>Platform Overview</div>
+  <table class="cs-table">
+    <thead>
+      <tr>
+        <th>Metric</th><th>Value</th><th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Total Registered Users</td>
+        <td class="fw-600 text-accent">{{ data.total_users or 0 }}</td>
+        <td><span class="badge badge-success">Active</span></td>
+      </tr>
+      <tr>
+        <td>Institution Partners</td>
+        <td class="fw-600 text-accent">{{ data.total_institutions or 0 }}</td>
+        <td><span class="badge badge-success">Active</span></td>
+      </tr>
+      <tr>
+        <td>Running Campaigns</td>
+        <td class="fw-600 text-accent">{{ data.total_campaigns or 0 }}</td>
+        <td><span class="badge badge-warn">Live</span></td>
+      </tr>
+      <tr>
+        <td>Platform Avg Score</td>
+        <td class="fw-600 text-accent">{{ data.avg_score or 0 }}%</td>
+        <td><span class="badge badge-accent">Tracked</span></td>
+      </tr>
+      {% if data.domain_distribution %}
+      {% for domain, count in data.domain_distribution.items() %}
+      <tr>
+        <td>{{ domain }} Students</td>
+        <td class="fw-600">{{ count }}</td>
+        <td><span class="badge badge-accent">{{ domain }}</span></td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dd = {{ data.domain_distribution | tojson if data.domain_distribution else '{}' }};
+const rd = {{ data.role_distribution | tojson if data.role_distribution else '{}' }};
+
+if (Object.keys(dd).length) {
+  buildDoughnutChart('domainChart', Object.keys(dd), Object.values(dd));
+}
+if (Object.keys(rd).length) {
+  buildBarChart('roleChart', Object.keys(rd), Object.values(rd), 'Users', CS_COLORS.accent2);
+}
+</script>
+{% endblock %}

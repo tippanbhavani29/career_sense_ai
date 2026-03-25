@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Skill Assessment – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title"><i class="bi bi-clipboard2-check-fill text-accent me-2"></i>Skill Assessment</div>
+  <div class="page-subtitle">Test your domain-specific knowledge and get personalized results</div>
+</div>
+
+<!-- Step 1: Select Domain -->
+<div id="step-domain">
+  <div class="cs-card mb-4">
+    <div class="cs-card-title mb-3"><i class="bi bi-1-circle me-1"></i>Step 1 — Select your domain</div>
+    <div class="row g-3" id="domainGrid">
+      {% for d in domains %}
+      <div class="col-6 col-md-3">
+        <div class="domain-card" onclick="selectDomain({{ d.id }}, '{{ d.name }}')" data-id="{{ d.id }}">
+          <div class="domain-icon"><i class="bi {{ d.icon or 'bi-code' }}"></i></div>
+          <div class="domain-name">{{ d.name }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mt-4 d-flex align-items-center gap-3">
+      <div>
+        <label class="form-label small fw-600 mb-1">Self-confidence rating</label>
+        <div class="d-flex align-items-center gap-2">
+          <input type="range" id="confSlider" min="1" max="10" value="5" class="form-range" style="width:200px" oninput="document.getElementById('confVal').textContent=this.value" />
+          <span class="badge badge-accent px-2 py-1 fw-700" id="confVal">5</span>
+          <span class="text-muted small">/10</span>
+        </div>
+      </div>
+      <button class="btn btn-cs-primary ms-auto" onclick="startAssessment()" id="startBtn" disabled>
+        <i class="bi bi-play-fill me-1"></i>Start Assessment
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Step 2: Questions -->
+<div id="step-questions" style="display:none">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-700 mb-0" id="domainLabel"></h5>
+    <div class="d-flex align-items-center gap-3">
+      <div class="text-muted small">Question <span id="qCurrent">1</span> / <span id="qTotal">0</span></div>
+      <div class="cs-progress" style="width:120px">
+        <div class="cs-progress-bar" id="qProgress" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+  <div id="questionsContainer"></div>
+  <div class="d-flex justify-content-between mt-4">
+    <button class="btn btn-cs-outline" onclick="showStep('domain')">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </button>
+    <button class="btn btn-cs-primary" onclick="submitAssessment()" id="submitBtn" disabled>
+      Submit Assessment <i class="bi bi-check-lg ms-1"></i>
+    </button>
+  </div>
+</div>
+
+<!-- Step 3: Results -->
+<div id="step-results" style="display:none">
+  <div class="cs-card text-center mb-4">
+    <div class="mb-3">
+      <div style="font-size:3.5rem;font-weight:700;font-family:var(--cs-mono)" id="resultScore" class="text-accent">0%</div>
+      <div class="text-muted" id="resultFeedback"></div>
+    </div>
+    <div class="row g-3 justify-content-center mb-3">
+      <div class="col-auto">
+        <div class="cs-card" style="padding:0.75rem 1.5rem">
+          <div class="cs-card-title">Correct</div>
+          <div class="cs-stat-sm text-accent" id="resCorrect">0</div>
+        </div>
+      </div>
+      <div class="col-auto">
+        <div class="cs-card" style="padding:0.75rem 1.5rem">
+          <div class="cs-card-title">Total</div>
+          <div class="cs-stat-sm" id="resTotal">0</div>
+        </div>
+      </div>
+      <div class="col-auto">
+        <div class="cs-card" style="padding:0.75rem 1.5rem">
+          <div class="cs-card-title">Confidence</div>
+          <div class="cs-stat-sm text-warn" id="resConf">-</div>
+        </div>
+      </div>
+    </div>
+    <div id="confAnalysis" class="alert mb-3" style="display:none;text-align:left"></div>
+    <div class="d-flex gap-2 justify-content-center flex-wrap">
+      <a href="{{ url_for('recommend') }}" class="btn btn-cs-primary">View Recommendations <i class="bi bi-arrow-right ms-1"></i></a>
+      <button class="btn btn-cs-outline" onclick="showStep('domain')">Retake Assessment</button>
+      <a href="{{ url_for('skill_gap') }}" class="btn btn-cs-outline">Check Skill Gap</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let selectedDomainId = null;
+let selectedDomainName = '';
+let questions = [];
+let answers = {};
+let answeredCount = 0;
+
+function selectDomain(id, name) {
+  selectedDomainId = id;
+  selectedDomainName = name;
+  document.querySelectorAll('.domain-card').forEach(c => c.classList.remove('selected'));
+  document.querySelector(`[data-id="${id}"]`).classList.add('selected');
+  document.getElementById('startBtn').disabled = false;
+}
+
+async function startAssessment() {
+  if (!selectedDomainId) return;
+
+  // Select domain
+  await csApi('post', '/api/domain/select', { domain_id: selectedDomainId });
+
+  const btn = document.getElementById('startBtn');
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Loading...';
+  btn.disabled = true;
+
+  const { data, ok } = await csApi('get', `/api/assessment/${encodeURIComponent(selectedDomainName)}`);
+  if (!ok || !data.questions) {
+    showToast('Failed to load questions', 'danger');
+    btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Assessment';
+    btn.disabled = false;
+    return;
+  }
+
+  questions = data.questions;
+  answers = {};
+  answeredCount = 0;
+  renderQuestions();
+  showStep('questions');
+}
+
+function renderQuestions() {
+  document.getElementById('domainLabel').textContent = selectedDomainName;
+  document.getElementById('qTotal').textContent = questions.length;
+  document.getElementById('qCurrent').textContent = 0;
+
+  const container = document.getElementById('questionsContainer');
+  container.innerHTML = '';
+
+  questions.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'question-card animate-fadeUp';
+    card.id = `q-${q.id}`;
+    card.style.animationDelay = `${i * 0.05}s`;
+    card.innerHTML = `
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div class="fw-600 small text-muted">Q${i+1} · ${q.skill} · <span class="badge badge-${q.difficulty === 'easy' ? 'success' : q.difficulty === 'hard' ? 'danger' : 'warn'}">${q.difficulty}</span></div>
+        <div class="small text-accent fw-600">${q.points}pts</div>
+      </div>
+      <div class="fw-600 mb-3">${q.question_text}</div>
+      <div class="options-group">
+        ${(q.options || []).map((opt, j) => `
+          <button class="option-btn" onclick="selectAnswer(${q.id}, \`${opt.replace(/`/g, '\\`')}\`, this, ${i})" data-answer="${opt.replace(/"/g, '&quot;')}">
+            <span class="text-muted me-2" style="font-family:var(--cs-mono)">${String.fromCharCode(65+j)}.</span>${opt}
+          </button>
+        `).join('')}
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function selectAnswer(questionId, answer, btn, index) {
+  // Deselect others
+  const card = btn.closest('.question-card');
+  const wasAnswered = !card.classList.contains('answered');
+  card.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+
+  answers[questionId] = answer;
+  card.classList.add('answered');
+
+  if (wasAnswered) {
+    answeredCount++;
+    document.getElementById('qCurrent').textContent = answeredCount;
+    const pct = answeredCount / questions.length * 100;
+    document.getElementById('qProgress').style.width = pct + '%';
+  }
+
+  if (answeredCount >= questions.length) {
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+async function submitAssessment() {
+  const btn = document.getElementById('submitBtn');
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Submitting...';
+  btn.disabled = true;
+
+  const confidence = parseInt(document.getElementById('confSlider').value);
+
+  // Submit assessment
+  const { data: scoreData, ok } = await csApi('post', '/api/assessment/submit', {
+    domain_id: selectedDomainId,
+    answers,
+  });
+
+  if (!ok) {
+    showToast('Submission failed', 'danger');
+    btn.innerHTML = 'Submit Assessment';
+    btn.disabled = false;
+    return;
+  }
+
+  // Submit confidence
+  const confResp = await csApi('post', '/api/confidence', {
+    domain_id: selectedDomainId,
+    self_rating: confidence,
+  });
+
+  // Show results
+  document.getElementById('resultScore').textContent = scoreData.percentage.toFixed(1) + '%';
+  document.getElementById('resultFeedback').textContent = scoreData.feedback;
+  document.getElementById('resCorrect').textContent = scoreData.correct_answers;
+  document.getElementById('resTotal').textContent = scoreData.total_questions;
+  document.getElementById('resConf').textContent = confidence + '/10';
+
+  if (confResp.ok && confResp.data) {
+    const ca = document.getElementById('confAnalysis');
+    ca.style.display = 'block';
+    ca.className = `alert alert-${confResp.data.is_overconfident ? 'warning' : 'info'}`;
+    ca.textContent = confResp.data.analysis;
+  }
+
+  showStep('results');
+}
+
+function showStep(step) {
+  ['domain', 'questions', 'results'].forEach(s => {
+    document.getElementById(`step-${s}`).style.display = s === step ? 'block' : 'none';
+  });
+  if (step === 'domain') {
+    document.getElementById('startBtn').disabled = !selectedDomainId;
+    document.getElementById('startBtn').innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Assessment';
+  }
+}
+</script>
+{% endblock %}

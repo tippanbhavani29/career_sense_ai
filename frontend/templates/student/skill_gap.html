@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Skill Gap – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title"><i class="bi bi-bar-chart-steps text-accent me-2"></i>Skill Gap Analysis</div>
+  <div class="page-subtitle">Identify what you need to learn for your target role</div>
+</div>
+
+{% if data.domain %}
+<div class="row g-3">
+  <!-- Missing Skills -->
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3">
+        <i class="bi bi-x-circle-fill me-1" style="color:var(--cs-danger)"></i>
+        Missing Skills
+        <span class="badge badge-danger ms-2">{{ data.missing_skills|length }}</span>
+      </div>
+      {% if data.missing_skills %}
+        <div class="mb-3">
+          {% for skill in data.missing_skills %}
+          <span class="skill-tag missing"><i class="bi bi-x me-1"></i>{{ skill }}</span>
+          {% endfor %}
+        </div>
+        <div class="cs-card" style="background:var(--cs-surface-2)">
+          <div class="small text-muted mb-1"><i class="bi bi-info-circle me-1"></i>These are required for roles in <strong class="text-accent">{{ data.domain }}</strong> that you currently don't have.</div>
+        </div>
+      {% else %}
+        <div class="text-muted small">✅ No critical missing skills detected!</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Weak Skills -->
+  <div class="col-md-6">
+    <div class="cs-card h-100">
+      <div class="cs-card-title mb-3">
+        <i class="bi bi-exclamation-triangle-fill me-1" style="color:var(--cs-warn)"></i>
+        Skills to Strengthen
+        <span class="badge badge-warn ms-2">{{ data.weak_skills|length }}</span>
+      </div>
+      {% if data.weak_skills %}
+        {% for ws in data.weak_skills %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-600">{{ ws.skill }}</span>
+            <span class="text-muted">{{ ws.score|round(0) }}% → Target: {{ ws.target }}%</span>
+          </div>
+          <div class="cs-progress">
+            <div class="cs-progress-bar" style="width:{{ ws.score }}%;background:linear-gradient(90deg,var(--cs-warn),var(--cs-accent))"></div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="text-muted small">✅ All current skills are at acceptable levels!</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recommendations -->
+  <div class="col-12">
+    <div class="cs-card">
+      <div class="cs-card-title mb-3"><i class="bi bi-lightbulb-fill me-1 text-warn"></i>Recommended Actions</div>
+      <div class="row g-2">
+        {% for rec in data.recommendations %}
+        <div class="col-md-4">
+          <div class="cs-card" style="background:var(--cs-surface-2)">
+            <i class="bi bi-arrow-right-circle text-accent me-2"></i>
+            <span class="small">{{ rec }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-3 d-flex gap-2">
+        <a href="{{ url_for('roadmap') }}" class="btn btn-cs-primary btn-sm">
+          <i class="bi bi-map-fill me-1"></i>Get Personalized Roadmap
+        </a>
+        <a href="{{ url_for('assessment') }}" class="btn btn-cs-outline btn-sm">
+          <i class="bi bi-arrow-repeat me-1"></i>Retake Assessment
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gap Chart -->
+  <div class="col-12">
+    <div class="cs-card">
+      <div class="cs-card-title mb-3"><i class="bi bi-diagram-3-fill me-1"></i>Skills Overview</div>
+      <div style="height:200px">
+        <canvas id="gapChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="cs-card text-center py-5">
+  <i class="bi bi-bar-chart-steps fs-1 text-muted d-block mb-3"></i>
+  <div class="fw-600 mb-2">Complete an assessment first</div>
+  <div class="text-muted small mb-4">We need your assessment results to compute your skill gap</div>
+  <a href="{{ url_for('assessment') }}" class="btn btn-cs-primary">Start Assessment</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const missing = {{ data.missing_skills | tojson if data.missing_skills else '[]' }};
+const weak = {{ data.weak_skills | tojson if data.weak_skills else '[]' }};
+
+if (missing.length || weak.length) {
+  const labels = [...missing.map(s => s + ' (Missing)'), ...weak.map(w => w.skill + ' (Weak)')];
+  const values = [...missing.map(() => 0), ...weak.map(w => w.score)];
+  const colors = [...missing.map(() => CS_COLORS.danger+'88'), ...weak.map(() => CS_COLORS.warn+'88')];
+
+  const ctx = document.getElementById('gapChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'horizontalBar',
+      // Use bar with indexAxis
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Current Level (%)',
+          data: values,
+          backgroundColor: colors,
+          borderColor: colors.map(c => c.replace('88','ff')),
+          borderWidth: 1,
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: CS_COLORS.border }, max: 100, beginAtZero: true },
+          y: { grid: { display: false } },
+        }
+      }
+    });
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Learning Roadmap – CareerSense AI{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start">
+  <div>
+    <div class="page-title"><i class="bi bi-map-fill text-accent me-2"></i>Learning Roadmap</div>
+    <div class="page-subtitle">Your personalized week-by-week path to <strong>{{ data.role if data else selected_role }}</strong></div>
+  </div>
+  <!-- Role Selector -->
+  <form method="GET" action="{{ url_for('roadmap') }}" class="d-flex gap-2">
+    <select name="role" class="form-select form-select-sm" style="width:200px">
+      {% for role in ['ML Engineer','Full Stack Developer','Data Scientist','Security Analyst','Cloud Architect','iOS Developer','Android Developer','Blockchain Developer','Game Developer'] %}
+      <option value="{{ role }}" {{ 'selected' if role == selected_role }}>{{ role }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-cs-primary">Load</button>
+  </form>
+</div>
+
+{% if data %}
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title">Duration</div>
+      <div class="cs-stat-sm text-accent">{{ data.duration_weeks }} <span class="text-muted small">weeks</span></div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title">Phases</div>
+      <div class="cs-stat-sm">{{ data.steps|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title">Resources</div>
+      <div class="cs-stat-sm text-accent">{{ data.resources|length }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="cs-card">
+      <div class="cs-card-title">Progress</div>
+      <div class="cs-stat-sm text-accent" id="progressPct">0%</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Steps -->
+  <div class="col-lg-8">
+    <div class="cs-card">
+      <div class="cs-card-title mb-3"><i class="bi bi-list-check me-1"></i>Learning Phases</div>
+      <div id="stepsContainer">
+        {% for step in data.steps %}
+        <div class="roadmap-step" id="step-{{ step.id }}" onclick="toggleStep({{ step.id }})">
+          <div class="step-num" id="num-{{ step.id }}">{{ loop.index }}</div>
+          <div class="flex-grow-1">
+            <div class="d-flex justify-content-between align-items-start">
+              <div class="fw-600">{{ step.title }}</div>
+              <span class="badge badge-accent text-nowrap ms-2">Week {{ step.week }}</span>
+            </div>
+            <div class="text-muted small mt-1">{{ step.description }}</div>
+          </div>
+          <div id="check-{{ step.id }}" style="display:none">
+            <i class="bi bi-check-circle-fill text-accent-3" style="color:var(--cs-accent3);font-size:1.3rem"></i>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+          <span>Overall Progress</span><span id="progressLabel">0 / {{ data.steps|length }} phases</span>
+        </div>
+        <div class="cs-progress">
+          <div class="cs-progress-bar" id="mainProgress" style="width:0%"></div>
+        </div>
+      </div>
+      <button class="btn btn-cs-primary mt-3" onclick="saveProgress()">
+        <i class="bi bi-cloud-upload me-1"></i>Save Progress
+      </button>
+    </div>
+  </div>
+
+  <!-- Resources -->
+  <div class="col-lg-4">
+    <div class="cs-card mb-3">
+      <div class="cs-card-title mb-3"><i class="bi bi-book-fill me-1"></i>Learning Resources</div>
+      {% for res in data.resources %}
+      <div class="cs-card mb-2" style="background:var(--cs-surface-2)">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi {{ 'bi-play-circle' if res.type == 'course' else 'bi-book' if res.type == 'book' else 'bi-laptop' if res.type == 'practice' else 'bi-journal-text' }} text-accent"></i>
+          <div>
+            <div class="small fw-600">{{ res.title }}</div>
+            <div class="badge badge-accent mt-1">{{ res.type }}</div>
+          </div>
+          <a href="{{ res.url }}" target="_blank" class="ms-auto text-muted" title="Open">
+            <i class="bi bi-box-arrow-up-right"></i>
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Timeline Chart -->
+    <div class="cs-card">
+      <div class="cs-card-title mb-2"><i class="bi bi-calendar-week me-1"></i>Timeline</div>
+      <div style="height:180px">
+        <canvas id="timelineChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const completedSteps = new Set();
+const totalSteps = {{ data.steps|length if data else 0 }};
+
+function toggleStep(id) {
+  const step = document.getElementById(`step-${id}`);
+  const check = document.getElementById(`check-${id}`);
+  const num = document.getElementById(`num-${id}`);
+
+  if (completedSteps.has(id)) {
+    completedSteps.delete(id);
+    step.classList.remove('done');
+    check.style.display = 'none';
+  } else {
+    completedSteps.add(id);
+    step.classList.add('done');
+    check.style.display = 'block';
+  }
+  updateProgress();
+}
+
+function updateProgress() {
+  const pct = totalSteps > 0 ? Math.round(completedSteps.size / totalSteps * 100) : 0;
+  document.getElementById('mainProgress').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressLabel').textContent = `${completedSteps.size} / ${totalSteps} phases`;
+}
+
+async function saveProgress() {
+  const { ok } = await csApi('post', '/api/progress', {
+    roadmap_id: 1,
+    completed_step_ids: Array.from(completedSteps),
+  });
+  showToast(ok ? 'Progress saved!' : 'Failed to save', ok ? 'success' : 'danger');
+}
+
+// Timeline chart
+const steps = {{ data.steps | tojson if data and data.steps else '[]' }};
+if (steps.length) {
+  buildBarChart('timelineChart',
+    steps.map(s => s.title.split(' ').slice(0,2).join(' ')),
+    steps.map(s => {
+      const parts = s.week.split('-');
+      return parts.length > 1 ? parseInt(parts[1]) - parseInt(parts[0]) + 1 : 1;
+    }),
+    'Weeks', CS_COLORS.accent2
+  );
+}
+</script>
+{% endblock %}
